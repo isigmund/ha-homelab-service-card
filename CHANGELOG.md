@@ -7,15 +7,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-29
+
 ### Added
 
 - Entities can have an `icon` and a `color` (`{ entity, name, icon, color }`), set in the entity row
   editor like in Home Assistant's entities card. The icon is shown in front of the label on the card;
   a color without an icon shows the entity's state icon. `color: state` follows the entity state.
-
-### Fixed
-
-- Entity row icons are now vertically centered with the label text.
 
 ### Changed
 
@@ -64,7 +62,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Full section width by default in sections dashboards.
 - Fully configurable in the visual editor.
 
-[Unreleased]: https://github.com/isigmund/ha-homelab-service-card/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/isigmund/ha-homelab-service-card/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/isigmund/ha-homelab-service-card/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/isigmund/ha-homelab-service-card/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/isigmund/ha-homelab-service-card/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/isigmund/ha-homelab-service-card/releases/tag/v0.1.0
