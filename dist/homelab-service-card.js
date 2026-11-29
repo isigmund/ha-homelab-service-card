@@ -6,7 +6,7 @@
  * No build step required: this file is loaded directly by Home Assistant.
  */
 
-const CARD_VERSION = "0.2.0";
+const CARD_VERSION = "0.3.0-beta.1";
 const CARD_TYPE = "homelab-service-card";
 const EDITOR_TYPE = "homelab-service-card-editor";
 
@@ -546,11 +546,16 @@ const LINK_ROW_SCHEMA = [
 
 const LINK_ROW_LABELS = { name: "Link name", url: "Link URL" };
 
-// Material Design Icons paths (mdi:arrow-up, mdi:arrow-down, mdi:delete).
+// Material Design Icons paths (mdi:drag-horizontal-variant, mdi:close, mdi:pencil, mdi:arrow-left,
+// mdi:arrow-up, mdi:arrow-down).
+const MDI_DRAG = "M21 11H3V9H21V11M21 15H3V13H21V15Z";
+const MDI_CLOSE =
+  "M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z";
+const MDI_PENCIL =
+  "M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.87,8.87M3,17.25V21H6.75L17.81,9.93L14.06,6.18L3,17.25Z";
+const MDI_ARROW_LEFT = "M20,11V13H8L13.5,18.5L12.08,19.92L4.16,12L12.08,4.08L13.5,5.5L8,11H20Z";
 const MDI_ARROW_UP = "M13,20H11V8L5.5,13.5L4.08,12.08L12,4.16L19.92,12.08L18.5,13.5L13,8V20Z";
 const MDI_ARROW_DOWN = "M11,4H13V16L18.5,10.5L19.92,11.92L12,19.84L4.08,11.92L5.5,10.5L11,16V4Z";
-const MDI_DELETE =
-  "M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19Z";
 
 const EDITOR_STYLES = `
   .hsc-list-title { font-weight: 500; margin: 24px 0 4px; }
@@ -560,16 +565,31 @@ const EDITOR_STYLES = `
     margin-bottom: 8px;
   }
   .hsc-list-row { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }
-  .hsc-list-row ha-form { flex: 1; min-width: 0; }
+  .hsc-list-row .main { flex: 1; min-width: 0; }
+  .hsc-list-row ha-entity-picker { display: block; }
   .hsc-list-row ha-icon-button { color: var(--secondary-text-color); flex: none; }
+  .hsc-list-row .handle {
+    cursor: grab;
+    flex: none;
+    padding: 0 8px;
+    color: var(--secondary-text-color);
+    display: flex;
+    align-items: center;
+  }
+  .hsc-link-summary { padding: 4px 0; overflow: hidden; }
+  .hsc-link-summary div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hsc-link-summary .secondary { color: var(--secondary-text-color); font-size: 0.875em; }
+  .hsc-sub-header { display: flex; align-items: center; gap: 4px; margin-bottom: 16px; }
+  .hsc-sub-header span { font-size: 1.125em; font-weight: 500; }
 `;
 
 const toEntityEntry = ({ entity, name }) => (name ? { entity, name } : entity);
 const toLinkEntry = ({ name, url }) => (name ? { name, url: url ?? "" } : { url: url ?? "" });
 
 /**
- * Editable lists below the main form. Each row is its own ha-form with
- * move up / move down / remove buttons.
+ * Editable lists below the main form, like the entities card of Home Assistant: each row has a
+ * drag handle, a compact summary (entity picker for entities), a remove button and an edit button
+ * that opens a sub-editor with all fields of the row.
  * - read(config): the list items as objects
  * - toEntry(item): the item as stored in the config
  * - fromForm(value): the stored entry for a row's form value, or null to remove the row
@@ -581,11 +601,12 @@ const LIST_SECTIONS = [
     help: "Each entity is shown on its own line. Leave the display name empty to use the entity name.",
     schema: ENTITY_ROW_SCHEMA,
     labels: ENTITY_ROW_LABELS,
+    main: "entity",
     read: (config) => normalizeEntities(config.entities),
     toEntry: toEntityEntry,
     toForm: (item) => ({ entity: item.entity, name: item.name ?? "" }),
-    // Clearing the entity picker removes the row.
     fromForm: (value) => (value.entity ? toEntityEntry(value) : null),
+    subTitle: "Entity row editor",
   },
   {
     key: "links",
@@ -593,10 +614,12 @@ const LIST_SECTIONS = [
     help: "Shown in a menu (☰) at the top right of the card. Paths starting with / stay inside Home Assistant.",
     schema: LINK_ROW_SCHEMA,
     labels: LINK_ROW_LABELS,
+    main: "summary",
     read: (config) => readLinks(config.links),
     toEntry: toLinkEntry,
     toForm: (item) => ({ name: item.name ?? "", url: item.url ?? "" }),
     fromForm: (value) => toLinkEntry(value),
+    subTitle: "Link editor",
     addLabel: "Add link",
     newItem: { url: "" },
   },
@@ -613,8 +636,9 @@ class HomelabServiceCardEditor extends HTMLElement {
     if (this._form) this._form.hass = hass;
     for (const section of this._sections ?? []) {
       if (section.addForm) section.addForm.hass = hass;
-      for (const row of section.rows) row.form.hass = hass;
+      for (const row of section.rows) if (row.picker) row.picker.hass = hass;
     }
+    if (this._subForm) this._subForm.hass = hass;
   }
 
   connectedCallback() {
@@ -653,7 +677,9 @@ class HomelabServiceCardEditor extends HTMLElement {
     this._form.computeLabel = (s) => EDITOR_LABELS[s.name] ?? s.name;
     this._form.computeHelper = (s) => EDITOR_HELPERS[s.name];
     this._form.addEventListener("value-changed", (ev) => this._mainChanged(ev));
-    this.append(style, this._form);
+    this._main = document.createElement("div");
+    this.append(style, this._main);
+    this._main.append(this._form);
 
     this._sections = LIST_SECTIONS.map((def) => this._buildSection(def));
   }
@@ -691,7 +717,21 @@ class HomelabServiceCardEditor extends HTMLElement {
       });
     }
 
-    this.append(title, help, list, add);
+    let listEl = list;
+    if (customElements.get("ha-sortable")) {
+      listEl = document.createElement("ha-sortable");
+      listEl.setAttribute("handle-selector", ".handle");
+      listEl.addEventListener("item-moved", (ev) => {
+        ev.stopPropagation();
+        const { oldIndex, newIndex } = ev.detail;
+        const items = this._items(section);
+        items.splice(newIndex, 0, items.splice(oldIndex, 1)[0]);
+        this._setItems(section, items, true);
+      });
+      listEl.appendChild(list);
+    }
+    section.sortable = listEl !== list;
+    this._main.append(title, help, listEl, add);
     return section;
   }
 
@@ -699,20 +739,21 @@ class HomelabServiceCardEditor extends HTMLElement {
     return section.def.read(this._config).map(section.def.toEntry);
   }
 
-  _renderRows(section) {
+  _renderRows(section, force = false) {
     const { def } = section;
     const items = def.read(this._config);
-    // Rows are only rebuilt when the count changes, so typing doesn't lose focus.
-    if (section.rows.length !== items.length) {
+    // Rows are only rebuilt when the count changes (or on reorder), so typing doesn't lose focus.
+    if (force || section.rows.length !== items.length) {
       section.list.replaceChildren();
       section.rows = items.map((_, index) => this._createRow(section, index));
     }
     if (section.addForm) section.addForm.hass = this._hass;
     section.rows.forEach((row, i) => {
-      row.form.hass = this._hass;
-      row.form.data = def.toForm(items[i]);
-      row.up.disabled = i === 0;
-      row.down.disabled = i === items.length - 1;
+      row.update(items[i]);
+      if (row.up) {
+        row.up.disabled = i === 0;
+        row.down.disabled = i === items.length - 1;
+      }
     });
   }
 
@@ -720,18 +761,7 @@ class HomelabServiceCardEditor extends HTMLElement {
     const { def } = section;
     const el = document.createElement("div");
     el.className = "hsc-list-row";
-
-    const form = document.createElement("ha-form");
-    form.schema = def.schema;
-    form.computeLabel = (s) => def.labels[s.name] ?? s.name;
-    form.addEventListener("value-changed", (ev) => {
-      ev.stopPropagation();
-      const list = this._items(section);
-      const entry = def.fromForm(ev.detail.value ?? {});
-      if (entry === null) list.splice(index, 1);
-      else list[index] = entry;
-      this._setItems(section, list);
-    });
+    const row = {};
 
     const button = (path, label, onClick) => {
       const b = document.createElement("ha-icon-button");
@@ -740,32 +770,120 @@ class HomelabServiceCardEditor extends HTMLElement {
       b.addEventListener("click", onClick);
       return b;
     };
-    const move = (delta) => {
-      const list = this._items(section);
-      const target = index + delta;
-      if (target < 0 || target >= list.length) return;
-      [list[index], list[target]] = [list[target], list[index]];
-      this._setItems(section, list);
-    };
-    const up = button(MDI_ARROW_UP, "Move up", () => move(-1));
-    const down = button(MDI_ARROW_DOWN, "Move down", () => move(1));
-    const remove = button(MDI_DELETE, "Remove", () => {
+
+    const main = document.createElement("div");
+    main.className = "main";
+    if (def.main === "entity") {
+      const picker = document.createElement("ha-entity-picker");
+      picker.allowCustomEntity = true;
+      picker.addEventListener("value-changed", (ev) => {
+        ev.stopPropagation();
+        const id = ev.detail.value;
+        const list = this._items(section);
+        if (!id || !list[index]) return;
+        const item = def.read({ [def.key]: [list[index]] })[0];
+        list[index] = def.toEntry({ ...item, entity: id });
+        this._setItems(section, list);
+      });
+      main.appendChild(picker);
+      row.picker = picker;
+      row.update = (item) => {
+        picker.hass = this._hass;
+        picker.value = item.entity;
+      };
+    } else {
+      const primary = document.createElement("div");
+      const secondary = document.createElement("div");
+      secondary.className = "secondary";
+      main.className = "main hsc-link-summary";
+      main.append(primary, secondary);
+      row.update = (item) => {
+        primary.textContent = item.name || item.url || "(empty)";
+        secondary.textContent = item.name ? item.url ?? "" : "";
+      };
+    }
+
+    const remove = button(MDI_CLOSE, "Remove", () => {
       const list = this._items(section);
       list.splice(index, 1);
+      this._setItems(section, list, true);
+    });
+    const edit = button(MDI_PENCIL, "Edit", () => this._openSub(section, index));
+
+    if (section.sortable) {
+      const handle = document.createElement("div");
+      handle.className = "handle";
+      const icon = document.createElement("ha-svg-icon");
+      icon.path = MDI_DRAG;
+      handle.appendChild(icon);
+      el.append(handle);
+    } else {
+      // Without ha-sortable fall back to move up / down buttons.
+      const move = (delta) => {
+        const list = this._items(section);
+        const target = index + delta;
+        if (target < 0 || target >= list.length) return;
+        [list[index], list[target]] = [list[target], list[index]];
+        this._setItems(section, list, true);
+      };
+      row.up = button(MDI_ARROW_UP, "Move up", () => move(-1));
+      row.down = button(MDI_ARROW_DOWN, "Move down", () => move(1));
+      el.append(row.up, row.down);
+    }
+    el.append(main, remove, edit);
+    section.list.appendChild(el);
+    return row;
+  }
+
+  /** Sub-editor with all fields of one list row (opened by the pencil button). */
+  _openSub(section, index) {
+    const { def } = section;
+    const item = def.read(this._config)[index];
+    if (!item) return;
+
+    const header = document.createElement("div");
+    header.className = "hsc-sub-header";
+    const back = document.createElement("ha-icon-button");
+    back.path = MDI_ARROW_LEFT;
+    back.label = "Back";
+    back.addEventListener("click", () => this._closeSub());
+    const title = document.createElement("span");
+    title.textContent = def.subTitle;
+    header.append(back, title);
+
+    const form = document.createElement("ha-form");
+    form.hass = this._hass;
+    form.schema = def.schema;
+    form.data = def.toForm(item);
+    form.computeLabel = (s) => def.labels[s.name] ?? s.name;
+    form.addEventListener("value-changed", (ev) => {
+      ev.stopPropagation();
+      const entry = def.fromForm(ev.detail.value ?? {});
+      if (entry === null) return;
+      const list = this._items(section);
+      list[index] = entry;
       this._setItems(section, list);
     });
 
-    el.append(form, up, down, remove);
-    section.list.appendChild(el);
-    return { form, up, down };
+    this._subForm = form;
+    this._sub = document.createElement("div");
+    this._sub.append(header, form);
+    this._main.hidden = true;
+    this.append(this._sub);
   }
 
-  _setItems(section, items) {
+  _closeSub() {
+    this._sub?.remove();
+    this._sub = this._subForm = undefined;
+    this._main.hidden = false;
+  }
+
+  _setItems(section, items, rebuild = false) {
     const config = { ...this._config, [section.def.key]: items };
     if (!items.length) delete config[section.def.key];
     this._config = config;
     this._fireChanged();
-    this._renderRows(section);
+    this._renderRows(section, rebuild);
   }
 
   _mainChanged(ev) {
