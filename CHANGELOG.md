@@ -7,6 +7,23 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-29
+
+### Added
+
+- Entities can have an `icon` and a `color` (`{ entity, name, icon, color }`), set in the entity row
+  editor like in Home Assistant's entities card. The icon is shown in front of the label on the card;
+  a color without an icon shows the entity's state icon. `color: state` follows the entity state.
+
+### Changed
+
+- The editor lists for additional entities and secondary links now look like Home Assistant's
+  entities card editor: drag handle to reorder, entity picker per row, ✕ to remove and a pencil
+  button that opens a sub-editor for the display name (entities) or name and URL (links).
+- The entity row editor now matches Home Assistant's: entity picker plus the name selector with
+  Composed / Custom (newer Home Assistant; older versions keep a text field). The card shows
+  composed names as resolved by Home Assistant.
+
 ## [0.2.0] - 2026-11-27
 
 ### Added
@@ -45,7 +62,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Full section width by default in sections dashboards.
 - Fully configurable in the visual editor.
 
-[Unreleased]: https://github.com/isigmund/ha-homelab-service-card/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/isigmund/ha-homelab-service-card/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/isigmund/ha-homelab-service-card/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/isigmund/ha-homelab-service-card/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/isigmund/ha-homelab-service-card/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/isigmund/ha-homelab-service-card/releases/tag/v0.1.0
