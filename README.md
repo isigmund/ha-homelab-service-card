@@ -78,7 +78,7 @@ links:
 | `icon_size`       | number  | `32`     | Icon size in pixels. The icon is shown as a square.                                             |
 | `status_entity`   | entity  |          | Entity for the service state, shown as the first row with an Up / Down pill.                    |
 | `status_label`    | string  | `Status` | Label of the status row.                                                                        |
-| `entities`        | list    | `[]`     | Additional entities, one per line. Each item is an entity ID or `{ entity, name }`, where `name` overrides the displayed name: a text, or (newer Home Assistant) a composed name such as `[{type: device}, {type: entity}]`. |
+| `entities`        | list    | `[]`     | Additional entities, one per line. Each item is an entity ID or `{ entity, name, icon, color }`, where `icon` (e.g. `mdi:thermometer`) and `color` (a theme color like `red`, `state`, or a CSS color) add a colored icon in front of the label, and `name` overrides the displayed name: a text, or (newer Home Assistant) a composed name such as `[{type: device}, {type: entity}]`. |
 | `links`           | list    | `[]`     | Secondary links shown in a ☰ menu at the top right. Each item is a URL or `{ name, url }`. They follow the same rules as `url` (paths starting with `/` stay inside Home Assistant, `open_in_new_tab`). |
 
 ### Up / Down states

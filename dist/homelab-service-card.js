@@ -16,6 +16,31 @@ const DEFAULTS = {
   open_in_new_tab: true,
 };
 
+// Theme colors Home Assistant offers in its color picker (--<name>-color CSS variables).
+const THEME_COLORS = new Set([
+  "primary", "accent", "red", "pink", "purple", "deep-purple", "indigo", "blue", "light-blue",
+  "cyan", "teal", "green", "light-green", "lime", "yellow", "amber", "orange", "deep-orange",
+  "brown", "light-grey", "grey", "dark-grey", "blue-grey", "black", "white",
+]);
+const INACTIVE_STATES = new Set([
+  "off", "closed", "locked", "idle", "standby", "not_home", "docked", "paused", "unknown",
+]);
+
+/** CSS color for an entity row icon: "state" follows the entity state, theme names use their variable. */
+const iconColorCss = (color, stateObj, entityId) => {
+  if (!color || color === "none") return "";
+  if (color === "state") {
+    if (!stateObj) return "";
+    const state = String(stateObj.state);
+    if (state === "unavailable") return "var(--state-unavailable-color)";
+    const domain = entityId.split(".")[0];
+    const kind = INACTIVE_STATES.has(state) ? "inactive" : "active";
+    return `var(--state-${domain}-${kind}-color, var(--state-${kind}-color))`;
+  }
+  if (THEME_COLORS.has(color)) return `var(--${color}-color)`;
+  return /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%/]+\)|hsla?\([\d\s.,%/deg]+\))$/i.test(color) ? color : "";
+};
+
 // Entity states that count as "Up". Everything else (incl. unavailable) is "Down".
 const UP_STATES = new Set([
   "on", "up", "online", "connected", "running", "ok", "true", "home", "available", "1",
@@ -114,6 +139,15 @@ const STYLES = `
     cursor: pointer;
   }
   .label, .value { font-size: 12px; }
+  .row-icon {
+    --mdc-icon-size: 16px;
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    margin-right: 6px;
+    vertical-align: middle;
+    color: var(--state-icon-color, var(--primary-color));
+  }
   .label {
     justify-self: end;
     text-align: right;
@@ -358,12 +392,26 @@ class HomelabServiceCard extends HTMLElement {
       return this._renderRow(id, escapeHtml(this._entityName(entityConf)), value);
     }
     const name = this._entityName(entityConf, stateObj);
-    return this._renderRow(id, escapeHtml(name), escapeHtml(this._formatState(stateObj)));
+    return this._renderRow(
+      id,
+      escapeHtml(name),
+      escapeHtml(this._formatState(stateObj)),
+      this._renderRowIcon(entityConf, stateObj),
+    );
   }
 
-  _renderRow(entityId, label, value) {
+  /** Icon in front of an entity label: the configured icon, or the state icon when only a color is set. */
+  _renderRowIcon({ entity, icon, color }, stateObj) {
+    if (!icon && !color) return "";
+    const css = iconColorCss(color, stateObj, entity);
+    const style = css ? ` style="color:${escapeHtml(css)}"` : "";
+    if (icon) return `<ha-icon class="row-icon" icon="${escapeHtml(icon)}"${style}></ha-icon>`;
+    return `<ha-state-icon class="row-icon"${style}></ha-state-icon>`;
+  }
+
+  _renderRow(entityId, label, value, iconHtml = "") {
     return `<div class="row" data-entity="${escapeHtml(entityId)}" role="button" tabindex="0">
-      <div class="label" title="${label}">${label}</div>
+      <div class="label" title="${label}">${iconHtml}${label}</div>
       <div class="value">${value}</div>
     </div>`;
   }
@@ -426,6 +474,10 @@ class HomelabServiceCard extends HTMLElement {
     if (!container) return;
     container.innerHTML =
       this._renderStatusRow() + this._config.entities.map((e) => this._renderEntityRow(e)).join("");
+    for (const el of container.querySelectorAll("ha-state-icon")) {
+      el.hass = this._hass;
+      el.stateObj = this._hass?.states[el.closest(".row").dataset.entity];
+    }
   }
 
   _setupMenu() {
@@ -525,6 +577,16 @@ const entityRowSchema = (hass) => [
   hass?.formatEntityName
     ? { name: "name", selector: { entity_name: {} }, context: { entity: "entity" } }
     : { name: "name", selector: { text: {} } },
+  {
+    type: "grid",
+    name: "",
+    schema: [
+      { name: "icon", selector: { icon: {} }, context: { icon_entity: "entity" } },
+      ...(hass?.formatEntityName
+        ? [{ name: "color", selector: { ui_color: { include_state: true, include_none: true } } }]
+        : []),
+    ],
+  },
 ];
 
 const EDITOR_LABELS = {
@@ -544,7 +606,7 @@ const EDITOR_HELPERS = {
   status_entity: "Shown as a green Up or red Down pill. States like on, up, online count as Up.",
 };
 
-const ENTITY_ROW_LABELS = { entity: "Entity", name: "Name" };
+const ENTITY_ROW_LABELS = { entity: "Entity", name: "Name", icon: "Icon", color: "Color" };
 
 // One row per secondary link: name + URL.
 const LINK_ROW_SCHEMA = [
@@ -600,7 +662,14 @@ const EDITOR_STYLES = `
 `;
 
 const hasName = (name) => (Array.isArray(name) ? name.length > 0 : Boolean(name));
-const toEntityEntry = ({ entity, name }) => (hasName(name) ? { entity, name } : entity);
+/** Stored entry of an entity row: the plain entity ID, or an object when it has name / icon / color. */
+const toEntityEntry = ({ entity, name, icon, color }) => {
+  const entry = { entity };
+  if (hasName(name)) entry.name = name;
+  if (icon) entry.icon = icon;
+  if (color) entry.color = color;
+  return Object.keys(entry).length === 1 ? entity : entry;
+};
 const toLinkEntry = ({ name, url }) => (name ? { name, url: url ?? "" } : { url: url ?? "" });
 
 /**
@@ -615,13 +684,13 @@ const LIST_SECTIONS = [
   {
     key: "entities",
     title: "Additional entities",
-    help: "Each entity is shown on its own line. Use the pencil button to set a custom name.",
+    help: "Each entity is shown on its own line. Use the pencil button to set a custom name, icon and color.",
     schema: entityRowSchema,
     labels: ENTITY_ROW_LABELS,
     main: "entity",
     read: (config) => normalizeEntities(config.entities),
     toEntry: toEntityEntry,
-    toForm: (item) => ({ entity: item.entity, name: item.name }),
+    toForm: (item) => ({ entity: item.entity, name: item.name, icon: item.icon, color: item.color }),
     fromForm: (value) => (value.entity ? toEntityEntry(value) : null),
     subTitle: "Entity row editor",
   },

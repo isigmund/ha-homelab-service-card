@@ -7,6 +7,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+
+- Entities can have an `icon` and a `color` (`{ entity, name, icon, color }`), set in the entity row
+  editor like in Home Assistant's entities card. The icon is shown in front of the label on the card;
+  a color without an icon shows the entity's state icon. `color: state` follows the entity state.
+
 ### Changed
 
 - The editor lists for additional entities and secondary links now look like Home Assistant's
