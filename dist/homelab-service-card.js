@@ -6,7 +6,7 @@
  * No build step required: this file is loaded directly by Home Assistant.
  */
 
-const CARD_VERSION = "0.3.0-beta.1";
+const CARD_VERSION = "0.3.0-beta.2";
 const CARD_TYPE = "homelab-service-card";
 const EDITOR_TYPE = "homelab-service-card-editor";
 
@@ -511,8 +511,6 @@ const ENTITY_ROW_SCHEMA = [
   },
 ];
 
-const ADD_ENTITY_SCHEMA = [{ name: "entity", selector: { entity: {} } }];
-
 const EDITOR_LABELS = {
   name: "Service name",
   url: "Service URL",
@@ -553,6 +551,8 @@ const MDI_CLOSE =
   "M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z";
 const MDI_PENCIL =
   "M20.71,7.04C21.1,6.65 21.1,6 20.71,5.63L18.37,3.29C18,2.9 17.35,2.9 16.96,3.29L15.12,5.12L18.87,8.87M3,17.25V21H6.75L17.81,9.93L14.06,6.18L3,17.25Z";
+const MDI_PLAYLIST_PLUS =
+  "M3,10H14V12H3V10M3,6H14V8H3V6M3,14H10V16H3V14M20,14V17H23V19H20V22H18V19H15V17H18V14H20Z";
 const MDI_ARROW_LEFT = "M20,11V13H8L13.5,18.5L12.08,19.92L4.16,12L12.08,4.08L13.5,5.5L8,11H20Z";
 const MDI_ARROW_UP = "M13,20H11V8L5.5,13.5L4.08,12.08L12,4.16L19.92,12.08L18.5,13.5L13,8V20Z";
 const MDI_ARROW_DOWN = "M11,4H13V16L18.5,10.5L19.92,11.92L12,19.84L4.08,11.92L5.5,10.5L11,16V4Z";
@@ -696,22 +696,27 @@ class HomelabServiceCardEditor extends HTMLElement {
 
     let add;
     if (def.key === "entities") {
-      // Picking an entity adds it right away.
-      add = document.createElement("ha-form");
-      add.schema = ADD_ENTITY_SCHEMA;
-      add.data = {};
-      add.computeLabel = () => "Add entity";
+      // A button-style entity picker ("Add entity"); picking an entity adds it right away.
+      add = document.createElement("ha-entity-picker");
+      add.addButton = true;
+      add.allowCustomEntity = true;
+      add.label = "Add entity";
       add.addEventListener("value-changed", (ev) => {
         ev.stopPropagation();
-        const id = ev.detail.value?.entity;
+        const id = ev.detail.value;
         if (!id) return;
         this._setItems(section, [...this._items(section), id]);
-        add.data = {};
+        add.value = "";
       });
       section.addForm = add;
     } else {
       add = document.createElement(customElements.get("ha-button") ? "ha-button" : "button");
-      add.textContent = def.addLabel;
+      add.setAttribute("appearance", "filled");
+      add.setAttribute("size", "small");
+      const plus = document.createElement("ha-svg-icon");
+      plus.path = MDI_PLAYLIST_PLUS;
+      plus.slot = "start";
+      add.append(plus, def.addLabel);
       add.addEventListener("click", () => {
         this._setItems(section, [...this._items(section), { ...def.newItem }]);
       });
