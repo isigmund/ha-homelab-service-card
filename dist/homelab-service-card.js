@@ -141,23 +141,29 @@ const STYLES = `
   .label, .value { font-size: 12px; }
   .row-icon {
     --mdc-icon-size: 16px;
-    display: inline-block;
+    display: flex;
+    flex: none;
     width: 16px;
     height: 16px;
     margin-right: 6px;
-    vertical-align: middle;
     color: var(--state-icon-color, var(--primary-color));
   }
   .label {
     justify-self: end;
     text-align: right;
     color: var(--primary-text-color);
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .label-text {
     /* Long names stay on one line and are truncated with an ellipsis. */
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
     min-width: 0;
-    max-width: 100%;
   }
   .value {
     justify-self: end;
@@ -165,7 +171,7 @@ const STYLES = `
     color: var(--primary-text-color);
     white-space: nowrap;
   }
-  .row:focus-visible .label { text-decoration: underline; }
+  .row:focus-visible .label-text { text-decoration: underline; }
   .row { outline: none; }
   .pill {
     display: inline-block;
@@ -411,7 +417,7 @@ class HomelabServiceCard extends HTMLElement {
 
   _renderRow(entityId, label, value, iconHtml = "") {
     return `<div class="row" data-entity="${escapeHtml(entityId)}" role="button" tabindex="0">
-      <div class="label" title="${label}">${iconHtml}${label}</div>
+      <div class="label" title="${label}">${iconHtml}<span class="label-text">${label}</span></div>
       <div class="value">${value}</div>
     </div>`;
   }
