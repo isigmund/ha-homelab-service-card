@@ -712,7 +712,6 @@ class HomelabServiceCardEditor extends HTMLElement {
     } else {
       add = document.createElement(customElements.get("ha-button") ? "ha-button" : "button");
       add.setAttribute("appearance", "filled");
-      add.setAttribute("size", "small");
       const plus = document.createElement("ha-svg-icon");
       plus.path = MDI_PLAYLIST_PLUS;
       plus.slot = "start";
