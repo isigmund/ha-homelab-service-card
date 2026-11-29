@@ -1,7 +1,7 @@
 # Homelab Service Card
 
 [![HACS Default](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://hacs.xyz/)
-[![Validate](../../actions/workflows/validate.yml/badge.svg)](../../actions/workflows/validate.yml)
+[![Validate](https://github.com/isigmund/ha-homelab-service-card/actions/workflows/validate.yml/badge.svg)](https://github.com/isigmund/ha-homelab-service-card/actions/workflows/validate.yml)
 
 A Home Assistant dashboard card that shows a service running in your homelab:
 its icon, its name (both link to the service), an **Up / Down** status pill and
