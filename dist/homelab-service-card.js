@@ -6,7 +6,7 @@
  * No build step required: this file is loaded directly by Home Assistant.
  */
 
-const CARD_VERSION = "0.3.0-beta.2";
+const CARD_VERSION = "0.3.0-beta.3";
 const CARD_TYPE = "homelab-service-card";
 const EDITOR_TYPE = "homelab-service-card-editor";
 
