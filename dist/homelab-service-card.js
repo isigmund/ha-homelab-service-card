@@ -6,7 +6,7 @@
  * No build step required: this file is loaded directly by Home Assistant.
  */
 
-const CARD_VERSION = "0.3.0-beta.3";
+const CARD_VERSION = "0.3.0-beta.4";
 const CARD_TYPE = "homelab-service-card";
 const EDITOR_TYPE = "homelab-service-card-editor";
 
@@ -729,6 +729,7 @@ class HomelabServiceCardEditor extends HTMLElement {
     } else {
       add = document.createElement(customElements.get("ha-button") ? "ha-button" : "button");
       add.setAttribute("appearance", "filled");
+      add.setAttribute("size", "s"); // same as the "Add entity" button of Home Assistant
       const plus = document.createElement("ha-svg-icon");
       plus.path = MDI_PLAYLIST_PLUS;
       plus.slot = "start";
