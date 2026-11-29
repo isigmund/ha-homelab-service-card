@@ -330,6 +330,24 @@ class HomelabServiceCard extends HTMLElement {
     return this._renderRow(id, escapeHtml(this._config.status_label), value);
   }
 
+  /**
+   * Display name of an entity row. `name` is a string, or (newer Home Assistant) a composed name:
+   * a list of { type: "device" | "entity" | "area" | ... | "text" } items, resolved by Home Assistant.
+   */
+  _entityName(entityConf, stateObj) {
+    const { name } = entityConf;
+    if (typeof name === "string" && name) return name;
+    if (name && typeof name === "object" && stateObj && this._hass?.formatEntityName) {
+      try {
+        const resolved = this._hass.formatEntityName(stateObj, name);
+        if (resolved) return resolved;
+      } catch (err) {
+        // Fall through to the friendly name.
+      }
+    }
+    return stateObj?.attributes.friendly_name ?? entityConf.entity;
+  }
+
   _renderEntityRow(entityConf) {
     const id = entityConf.entity;
     const stateObj = this._hass?.states[id];
@@ -337,9 +355,9 @@ class HomelabServiceCard extends HTMLElement {
       const value = this._hass
         ? `<span class="warning">Entity not found: ${escapeHtml(id)}</span>`
         : "";
-      return this._renderRow(id, escapeHtml(entityConf.name ?? id), value);
+      return this._renderRow(id, escapeHtml(this._entityName(entityConf)), value);
     }
-    const name = entityConf.name ?? stateObj.attributes.friendly_name ?? id;
+    const name = this._entityName(entityConf, stateObj);
     return this._renderRow(id, escapeHtml(name), escapeHtml(this._formatState(stateObj)));
   }
 
@@ -499,16 +517,14 @@ const EDITOR_SCHEMA = [
   { name: "status_label", selector: { text: {} } },
 ];
 
-// One row per additional entity: entity picker + optional display name.
-const ENTITY_ROW_SCHEMA = [
-  {
-    type: "grid",
-    name: "",
-    schema: [
-      { name: "entity", selector: { entity: {} } },
-      { name: "name", selector: { text: {} } },
-    ],
-  },
+// Sub-editor of an entity row, like the entities card of Home Assistant: entity + name.
+// Newer Home Assistant versions offer the composed-name selector (Composed / Custom);
+// older ones only have a text field.
+const entityRowSchema = (hass) => [
+  { name: "entity", required: true, selector: { entity: {} } },
+  hass?.formatEntityName
+    ? { name: "name", selector: { entity_name: {} }, context: { entity: "entity" } }
+    : { name: "name", selector: { text: {} } },
 ];
 
 const EDITOR_LABELS = {
@@ -528,7 +544,7 @@ const EDITOR_HELPERS = {
   status_entity: "Shown as a green Up or red Down pill. States like on, up, online count as Up.",
 };
 
-const ENTITY_ROW_LABELS = { entity: "Entity", name: "Display name (optional)" };
+const ENTITY_ROW_LABELS = { entity: "Entity", name: "Name" };
 
 // One row per secondary link: name + URL.
 const LINK_ROW_SCHEMA = [
@@ -583,7 +599,8 @@ const EDITOR_STYLES = `
   .hsc-sub-header span { font-size: 1.125em; font-weight: 500; }
 `;
 
-const toEntityEntry = ({ entity, name }) => (name ? { entity, name } : entity);
+const hasName = (name) => (Array.isArray(name) ? name.length > 0 : Boolean(name));
+const toEntityEntry = ({ entity, name }) => (hasName(name) ? { entity, name } : entity);
 const toLinkEntry = ({ name, url }) => (name ? { name, url: url ?? "" } : { url: url ?? "" });
 
 /**
@@ -598,13 +615,13 @@ const LIST_SECTIONS = [
   {
     key: "entities",
     title: "Additional entities",
-    help: "Each entity is shown on its own line. Leave the display name empty to use the entity name.",
-    schema: ENTITY_ROW_SCHEMA,
+    help: "Each entity is shown on its own line. Use the pencil button to set a custom name.",
+    schema: entityRowSchema,
     labels: ENTITY_ROW_LABELS,
     main: "entity",
     read: (config) => normalizeEntities(config.entities),
     toEntry: toEntityEntry,
-    toForm: (item) => ({ entity: item.entity, name: item.name ?? "" }),
+    toForm: (item) => ({ entity: item.entity, name: item.name }),
     fromForm: (value) => (value.entity ? toEntityEntry(value) : null),
     subTitle: "Entity row editor",
   },
@@ -857,7 +874,7 @@ class HomelabServiceCardEditor extends HTMLElement {
 
     const form = document.createElement("ha-form");
     form.hass = this._hass;
-    form.schema = def.schema;
+    form.schema = typeof def.schema === "function" ? def.schema(this._hass) : def.schema;
     form.data = def.toForm(item);
     form.computeLabel = (s) => def.labels[s.name] ?? s.name;
     form.addEventListener("value-changed", (ev) => {

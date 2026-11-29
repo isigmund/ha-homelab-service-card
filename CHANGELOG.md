@@ -12,6 +12,9 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - The editor lists for additional entities and secondary links now look like Home Assistant's
   entities card editor: drag handle to reorder, entity picker per row, ✕ to remove and a pencil
   button that opens a sub-editor for the display name (entities) or name and URL (links).
+- The entity row editor now matches Home Assistant's: entity picker plus the name selector with
+  Composed / Custom (newer Home Assistant; older versions keep a text field). The card shows
+  composed names as resolved by Home Assistant.
 
 ## [0.2.0] - 2026-11-27
 
